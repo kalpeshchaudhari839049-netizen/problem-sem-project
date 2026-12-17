@@ -25,7 +25,7 @@ class Settings:
     )
 
     # --- Security ---
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "dev-secret-key-CHANGE-IN-PRODUCTION")
+    SECRET_KEY: str = os.getenv("SECRET_KEY", "dev-only-change-me")
     BCRYPT_ROUNDS: int = int(os.getenv("BCRYPT_ROUNDS", "12"))
 
     # --- AI Integration ---
@@ -57,6 +57,18 @@ class Settings:
     @property
     def using_postgresql(self) -> bool:
         return self.DATABASE_URL.startswith("postgresql") or self.DATABASE_URL.startswith("postgres")
+
+    def validate(self) -> None:
+        """Fail fast for unsafe production configuration."""
+        if self.is_production:
+            if not self.SECRET_KEY or self.SECRET_KEY in {
+                "dev-only-change-me",
+                "dev-secret-key-CHANGE-IN-PRODUCTION",
+                "change-me",
+            }:
+                raise RuntimeError("SECRET_KEY must be set to a strong value in production.")
+            if self.DEBUG:
+                raise RuntimeError("DEBUG must be disabled in production.")
 
 
 # Singleton instance

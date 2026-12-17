@@ -37,6 +37,11 @@ class Food(Base, TimestampMixin):
     is_gluten_free: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     contains_dairy: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     contains_nuts: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    contains_eggs: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    contains_soy: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    contains_shellfish: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    contains_fish: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    allergen_data_complete: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     def __repr__(self) -> str:
         return f"<Food id={self.id} name={self.name!r} cal={self.calories}>"

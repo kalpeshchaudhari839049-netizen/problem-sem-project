@@ -35,6 +35,7 @@ from services.gamification_service import (
 from services.nutrition_service import (
     NutritionError,
     get_daily_nutrition,
+    get_food_recommendations,
     get_nutrition_targets,
     log_food,
 )
@@ -260,6 +261,11 @@ class TestStage2CatalogAndWorkout:
             award_xp(db, owner.id, 10, "unknown", "bad")
         assert level_for_xp(0) == 1
         assert level_for_xp(250) == 2
+        assert award_xp(db, owner.id, 1000, "bonus", "level-up") is not None
+        assert db.query(UserAchievement).join(Achievement).filter(
+            UserAchievement.user_id == owner.id,
+            Achievement.key == "level_5",
+        ).count() == 1
         assert award_xp(db, owner.id, 10, "bonus", "same") is not None
         assert award_xp(db, owner.id, 10, "bonus", "same") is None
 
@@ -357,6 +363,20 @@ class TestStage2NutritionAndProgress:
         assert get_daily_nutrition(db, other.id)["entries"] == []
         assert get_nutrition_targets(db, other.id)["calories"] > 0
 
+    def test_food_recommendations_respect_dietary_preference_and_allergies(self, db):
+        vegan = _create_user(db, "veganuser")
+        update_profile(db, vegan.id, vegan.id, dietary_preference="vegan", food_allergies="nuts")
+        seed_catalog(db)
+        recommendations = get_food_recommendations(db, vegan.id)
+        names = {food.name for food in recommendations}
+        assert "Firm tofu" in names
+        assert "Chicken breast, cooked" not in names
+        assert "Almonds" not in names
+        assert all(food.allergen_data_complete for food in recommendations)
+        with pytest.raises(NutritionError, match="cannot verify"):
+            update_profile(db, vegan.id, vegan.id, food_allergies="sesame")
+            get_food_recommendations(db, vegan.id)
+
     def test_progress_chart_data_comes_from_owned_records(self, db):
         user = _create_user(db, "progressuser")
         other = _create_user(db, "progressother")
@@ -428,7 +448,63 @@ def test_migrations_upgrade_without_deleting_existing_user_data(tmp_path):
         assert connection.execute("SELECT display_name FROM user_profiles WHERE user_id=1").fetchone() == ("Persist User",)
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchone() == ("0004_workout_plan_items",)
+        ).fetchone() == ("0006_food_allergen_metadata",)
         assert connection.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='workout_plan_items'"
         ).fetchone() == ("workout_plan_items",)
+
+
+def test_init_db_adopts_complete_unversioned_stage2_schema_without_data_loss(tmp_path):
+    project_dir = Path(__file__).resolve().parents[1]
+    database_path = tmp_path / "legacy_stage2.sqlite"
+    env = os.environ.copy()
+    env["DATABASE_URL"] = f"sqlite:///{database_path.as_posix()}"
+
+    migrated = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "0004_workout_plan_items"],
+        cwd=project_dir,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert migrated.returncode == 0, migrated.stderr
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            "INSERT INTO users (email, username, password_hash, is_active, is_verified) "
+            "VALUES (?, ?, ?, ?, ?)",
+            ("legacy@example.com", "legacyuser", "hash", 1, 0),
+        )
+        connection.execute(
+            "INSERT INTO user_profiles (user_id, display_name, preferred_unit, timezone, onboarding_complete) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (1, "Legacy User", "metric", "UTC", 0),
+        )
+        connection.execute("DELETE FROM alembic_version")
+
+    adopted = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from database.connection import init_db; init_db()",
+        ],
+        cwd=project_dir,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert adopted.returncode == 0, adopted.stderr
+    with sqlite3.connect(database_path) as connection:
+        assert connection.execute(
+            "SELECT version_num FROM alembic_version"
+        ).fetchone() == ("0006_food_allergen_metadata",)
+        assert connection.execute(
+            "SELECT email, username, password_hash FROM users WHERE id=1"
+        ).fetchone() == ("legacy@example.com", "legacyuser", "hash")
+        assert connection.execute(
+            "SELECT display_name FROM user_profiles WHERE user_id=1"
+        ).fetchone() == ("Legacy User",)
+        assert connection.execute(
+            "SELECT role FROM users WHERE id=1"
+        ).fetchone() == ("user",)

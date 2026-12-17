@@ -22,6 +22,21 @@ class NutritionError(ValueError):
 
 
 VALID_MEALS = {"breakfast", "lunch", "dinner", "snack"}
+ALLERGEN_FIELDS = {
+    "gluten": "is_gluten_free",
+    "wheat": "is_gluten_free",
+    "dairy": "contains_dairy",
+    "lactose": "contains_dairy",
+    "nuts": "contains_nuts",
+    "peanuts": "contains_nuts",
+    "tree nuts": "contains_nuts",
+    "eggs": "contains_eggs",
+    "egg": "contains_eggs",
+    "soy": "contains_soy",
+    "soya": "contains_soy",
+    "shellfish": "contains_shellfish",
+    "fish": "contains_fish",
+}
 
 
 def _require_owner(db: Session, user_id: int) -> User:
@@ -65,6 +80,58 @@ def get_nutrition_targets(db: Session, user_id: int) -> dict[str, int | str]:
         "fat_g": fat,
         "disclaimer": "Approximate estimates for general tracking, not medical or dietetic advice.",
     }
+
+
+def get_food_recommendations(db: Session, user_id: int, limit: int = 8) -> list[Food]:
+    """Recommend only catalog foods compatible with recorded supported preferences."""
+    user = _require_owner(db, user_id)
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 20:
+        raise NutritionError("Recommendation limit must be between 1 and 20.")
+    profile = db.query(UserProfile).filter_by(user_id=user.id).first()
+    if profile is None:
+        raise NutritionError("Complete your profile before requesting food recommendations.")
+
+    allergies = {
+        item.strip().casefold()
+        for item in (profile.food_allergies or "").split(",")
+        if item.strip()
+    }
+    unsupported = allergies - ALLERGEN_FIELDS.keys()
+    if unsupported:
+        raise NutritionError(
+            "The starter food catalog cannot verify these allergy filters: "
+            + ", ".join(sorted(unsupported))
+        )
+    excluded_fields = {ALLERGEN_FIELDS[allergy] for allergy in allergies}
+    preference = profile.dietary_preference or "none"
+    if preference not in {"omnivore", "vegetarian", "vegan", "keto", "paleo", "none"}:
+        raise NutritionError("Unsupported dietary preference.")
+
+    foods = (
+        db.query(Food)
+        .filter(Food.allergen_data_complete.is_(True))
+        .order_by(Food.category, Food.name)
+        .all()
+    )
+    recommendations = []
+    paleo_excluded = ("lentil", "bean", "tofu", "rice", "oat", "wheat", "barley", "yogurt", "dairy")
+    for food in foods:
+        if any(bool(getattr(food, field)) for field in excluded_fields):
+            continue
+        if preference == "vegan" and not food.is_vegan:
+            continue
+        if preference == "vegetarian" and not food.is_vegetarian:
+            continue
+        if preference == "keto" and food.carbs_g > 10:
+            continue
+        if preference == "paleo" and (
+            food.contains_dairy or any(word in food.name.casefold() for word in paleo_excluded)
+        ):
+            continue
+        recommendations.append(food)
+        if len(recommendations) == limit:
+            break
+    return recommendations
 
 
 def log_food(

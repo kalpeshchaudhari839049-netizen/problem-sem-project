@@ -64,6 +64,8 @@ def level_for_xp(total_xp: int) -> int:
 
 
 def xp_to_next_level(total_xp: int) -> int:
+    if not isinstance(total_xp, int) or isinstance(total_xp, bool) or total_xp < 0:
+        raise GamificationError("Total XP must be a non-negative integer.")
     return XP_PER_LEVEL - total_xp % XP_PER_LEVEL
 
 
@@ -131,6 +133,7 @@ def award_xp(
         source_id=source_id.strip(),
         description=description.strip() or None,
     )
+    reached_level_five = False
     try:
         with db.begin_nested():
             db.add(transaction)
@@ -140,10 +143,11 @@ def award_xp(
                 stats = UserGameStats(user_id=user_id)
                 db.add(stats)
                 db.flush()
+            previous_level = stats.current_level
             stats.total_xp += xp_amount
             stats.current_level = level_for_xp(stats.total_xp)
+            reached_level_five = previous_level < 5 <= stats.current_level
             db.flush()
-        return transaction
     except IntegrityError:
         existing = (
             db.query(XPTransaction)
@@ -153,6 +157,9 @@ def award_xp(
         if existing is not None:
             return None
         raise
+    if reached_level_five:
+        unlock_achievement(db, user_id, "level_5")
+    return transaction
 
 
 def get_local_date(db: Session, user_id: int, when: datetime | None = None) -> date:
@@ -203,6 +210,8 @@ def record_workout_activity(
         completed_at = completed_at.replace(tzinfo=timezone.utc)
     if completed_at.astimezone(timezone.utc) != occurred_at.astimezone(timezone.utc):
         raise GamificationError("Activity time must match the workout completion time.")
+    if occurred_at > datetime.now(timezone.utc):
+        raise GamificationError("Workout activity cannot be dated in the future.")
     local_date = get_local_date(db, user_id, occurred_at)
     if local_date > get_local_date(db, user_id):
         raise GamificationError("Workout activity cannot be dated in the future.")

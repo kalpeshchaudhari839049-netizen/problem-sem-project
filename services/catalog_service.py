@@ -244,16 +244,16 @@ EXERCISES = (
 )
 
 FOODS = (
-    ("Chicken breast, cooked", "g", 165, 31.0, 0.0, 3.6, "proteins", False, False, False, False, False),
-    ("Lentils, cooked", "g", 116, 9.0, 20.0, 0.4, "proteins", True, True, True, False, False),
-    ("Firm tofu", "g", 144, 17.0, 3.0, 9.0, "proteins", True, True, True, False, False),
-    ("Brown rice, cooked", "g", 123, 2.7, 25.6, 1.0, "carbs", True, True, True, False, False),
-    ("Rolled oats, dry", "g", 389, 16.9, 66.3, 6.9, "carbs", True, True, False, False, False),
-    ("Banana", "g", 89, 1.1, 22.8, 0.3, "fruits", True, True, True, False, False),
-    ("Broccoli, cooked", "g", 35, 2.4, 7.2, 0.4, "vegetables", True, True, True, False, False),
-    ("Plain Greek yogurt", "g", 59, 10.0, 3.6, 0.4, "dairy", True, False, True, True, False),
-    ("Almonds", "g", 579, 21.2, 21.6, 49.9, "fats", True, True, True, False, True),
-    ("Egg, whole", "g", 143, 12.6, 0.7, 9.5, "proteins", True, False, True, False, False),
+    ("Chicken breast, cooked", "g", 165, 31.0, 0.0, 3.6, "proteins", False, False, False, False, False, False, False, False, False),
+    ("Lentils, cooked", "g", 116, 9.0, 20.0, 0.4, "proteins", True, True, True, False, False, False, False, False, False),
+    ("Firm tofu", "g", 144, 17.0, 3.0, 9.0, "proteins", True, True, True, False, False, False, True, False, False),
+    ("Brown rice, cooked", "g", 123, 2.7, 25.6, 1.0, "carbs", True, True, True, False, False, False, False, False, False),
+    ("Rolled oats, dry", "g", 389, 16.9, 66.3, 6.9, "carbs", True, True, False, False, False, False, False, False, False),
+    ("Banana", "g", 89, 1.1, 22.8, 0.3, "fruits", True, True, True, False, False, False, False, False, False),
+    ("Broccoli, cooked", "g", 35, 2.4, 7.2, 0.4, "vegetables", True, True, True, False, False, False, False, False, False),
+    ("Plain Greek yogurt", "g", 59, 10.0, 3.6, 0.4, "dairy", True, False, True, True, False, False, False, False, False),
+    ("Almonds", "g", 579, 21.2, 21.6, 49.9, "fats", True, True, True, False, True, False, False, False, False),
+    ("Egg, whole", "g", 143, 12.6, 0.7, 9.5, "proteins", True, False, True, False, False, True, False, False, False),
 )
 
 ACHIEVEMENTS = (
@@ -278,7 +278,10 @@ def seed_catalog(db: Session) -> None:
 
     food_names = {name for (name,) in db.query(Food.name).all()}
     for row in FOODS:
-        name, unit, calories, protein, carbs, fat, category, vegetarian, vegan, gluten_free, dairy, nuts = row
+        (
+            name, unit, calories, protein, carbs, fat, category, vegetarian, vegan,
+            gluten_free, dairy, nuts, eggs, soy, shellfish, fish,
+        ) = row
         if name not in food_names:
             db.add(
                 Food(
@@ -295,6 +298,11 @@ def seed_catalog(db: Session) -> None:
                     is_gluten_free=gluten_free,
                     contains_dairy=dairy,
                     contains_nuts=nuts,
+                    contains_eggs=eggs,
+                    contains_soy=soy,
+                    contains_shellfish=shellfish,
+                    contains_fish=fish,
+                    allergen_data_complete=True,
                     data_source="IronPulse starter catalog",
                 )
             )

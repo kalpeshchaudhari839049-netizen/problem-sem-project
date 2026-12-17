@@ -9,6 +9,7 @@ from services.catalog_service import search_foods
 from services.nutrition_service import (
     NutritionError,
     get_daily_nutrition,
+    get_food_recommendations,
     get_nutrition_targets,
     log_food,
 )
@@ -49,6 +50,31 @@ def render() -> None:
 
     if targets:
         st.caption(targets["disclaimer"])
+
+    st.subheader("Food planner")
+    try:
+        with get_db_session() as db:
+            recommendations = get_food_recommendations(db, user_id)
+        if recommendations:
+            st.caption("Suggestions follow your recorded dietary preference and supported allergy filters.")
+            st.dataframe(
+                [
+                    {
+                        "Food": food.name,
+                        "Category": food.category or "Other",
+                        "Calories / 100 g": round(food.calories),
+                        "Protein (g)": round(food.protein_g, 1),
+                        "Carbs (g)": round(food.carbs_g, 1),
+                        "Fat (g)": round(food.fat_g, 1),
+                    }
+                    for food in recommendations
+                ],
+                hide_index=True,
+            )
+        else:
+            st.info("No catalog foods match your current preferences and allergy filters.")
+    except NutritionError as exc:
+        st.warning(str(exc))
 
     st.subheader("Log food")
     search = st.text_input("Find a food", key="food_search")

@@ -5,8 +5,11 @@ Never store plain-text passwords.
 """
 
 import logging
+import os
 import re
+import time
 from datetime import datetime, timezone
+from collections import defaultdict
 from typing import Optional
 
 import bcrypt
@@ -24,11 +27,28 @@ MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128
 USERNAME_PATTERN = re.compile(r"^[a-zA-Z0-9_]{3,50}$")
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+LOGIN_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
+MAX_LOGIN_ATTEMPTS = int(os.getenv("MAX_LOGIN_ATTEMPTS", "5"))
+LOGIN_LOCKOUT_SECONDS = int(os.getenv("LOGIN_LOCKOUT_SECONDS", "900"))
 
 
 class AuthError(Exception):
     """Raised for authentication and registration failures."""
     pass
+
+
+def _check_login_rate_limit(identifier: str) -> None:
+    key = identifier.strip().lower()
+    now = time.monotonic()
+    attempts = [timestamp for timestamp in LOGIN_ATTEMPTS[key] if now - timestamp < LOGIN_LOCKOUT_SECONDS]
+    if len(attempts) >= MAX_LOGIN_ATTEMPTS:
+        raise AuthError("Too many login attempts. Please try again later.")
+    LOGIN_ATTEMPTS[key] = attempts
+
+
+def _record_failed_login(identifier: str) -> None:
+    key = identifier.strip().lower()
+    LOGIN_ATTEMPTS[key].append(time.monotonic())
 
 
 def _hash_password(plain: str) -> str:
@@ -71,6 +91,15 @@ def _validate_registration_input(
 
     if len(password) > MAX_PASSWORD_LENGTH:
         raise AuthError("Password is too long.")
+
+    if (
+        not any(character.islower() for character in password)
+        or not any(character.isupper() for character in password)
+        or not any(character.isdigit() for character in password)
+    ):
+        raise AuthError(
+            "Password must contain at least one uppercase letter, one lowercase letter, and one number."
+        )
 
     if password != confirm_password:
         raise AuthError("Passwords do not match.")
@@ -149,20 +178,25 @@ def login_user(db: Session, email_or_username: str, password: str) -> User:
     if not identifier or not password:
         raise AuthError("Please enter your email/username and password.")
 
+    _check_login_rate_limit(identifier)
+
     # Lookup by email or username
     user = db.query(User).filter(
         (User.email == identifier.lower()) | (User.username == identifier)
     ).first()
 
     if user is None:
+        _record_failed_login(identifier)
         raise AuthError("Invalid email/username or password.")
 
     if not user.is_active:
         raise AuthError("This account has been deactivated. Please contact support.")
 
     if not _verify_password(password, user.password_hash):
+        _record_failed_login(identifier)
         raise AuthError("Invalid email/username or password.")
 
+    LOGIN_ATTEMPTS.pop(identifier.strip().lower(), None)
     # Update last login timestamp
     user.last_login = datetime.now(timezone.utc)
     db.flush()
@@ -190,6 +224,16 @@ def change_password(
 
     if len(new_password) > MAX_PASSWORD_LENGTH:
         raise AuthError("New password is too long.")
+
+    if (
+        not any(character.islower() for character in new_password)
+        or not any(character.isupper() for character in new_password)
+        or not any(character.isdigit() for character in new_password)
+    ):
+        raise AuthError(
+            "New password must contain at least one uppercase letter, "
+            "one lowercase letter, and one number."
+        )
 
     if new_password != confirm_new:
         raise AuthError("New passwords do not match.")
