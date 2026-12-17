@@ -6,22 +6,29 @@ import streamlit as st
 from sqlalchemy.orm import joinedload
 
 from database.connection import get_db_session
-from models.workout import WorkoutPlanItem, WorkoutSession
-from services.catalog_service import search_exercises
-from services.workout_service import (
-    WorkoutError,
-    add_exercise_log,
-    complete_workout,
-    generate_workout,
-    list_workouts,
-    start_workout,
-)
+import models.workout as workout_models
+
+_WORKOUTS_AVAILABLE = hasattr(workout_models, "WorkoutPlanItem")
+if _WORKOUTS_AVAILABLE:
+    from models.workout import WorkoutPlanItem, WorkoutSession
+    from services.catalog_service import search_exercises
+    from services.workout_service import (
+        WorkoutError,
+        add_exercise_log,
+        complete_workout,
+        generate_workout,
+        list_workouts,
+        start_workout,
+    )
 
 
 def render() -> None:
     user_id = st.session_state.get("user_id")
     st.title("Workout Engine")
     st.caption("Plans use your fitness profile and available equipment. Listen to your body and stop if you feel pain.")
+    if not _WORKOUTS_AVAILABLE:
+        st.info("Coming soon")
+        return
 
     active_session_id = st.session_state.get("active_workout_id")
     if active_session_id:

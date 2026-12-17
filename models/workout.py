@@ -7,7 +7,7 @@ from typing import Optional, TYPE_CHECKING
 
 from sqlalchemy import (
     Integer, String, Float, Boolean, Text, DateTime,
-    ForeignKey, UniqueConstraint, func
+    ForeignKey, func
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -25,15 +25,11 @@ class WorkoutSession(Base, TimestampMixin):
     """
 
     __tablename__ = "workout_sessions"
-    __table_args__ = (
-        UniqueConstraint("user_id", "request_key", name="uq_workout_session_request"),
-    )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    request_key: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
 
     # Session metadata
     session_date: Mapped[datetime] = mapped_column(
@@ -69,41 +65,9 @@ class WorkoutSession(Base, TimestampMixin):
         back_populates="session",
         cascade="all, delete-orphan",
     )
-    plan_items: Mapped[list["WorkoutPlanItem"]] = relationship(
-        "WorkoutPlanItem",
-        back_populates="session",
-        cascade="all, delete-orphan",
-        order_by="WorkoutPlanItem.exercise_order",
-    )
 
     def __repr__(self) -> str:
         return f"<WorkoutSession id={self.id} user_id={self.user_id} status={self.status!r}>"
-
-
-class WorkoutPlanItem(Base, TimestampMixin):
-    """One prescribed exercise in a generated or custom workout plan."""
-
-    __tablename__ = "workout_plan_items"
-    __table_args__ = (
-        UniqueConstraint("session_id", "exercise_order", name="uq_plan_item_order"),
-    )
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    session_id: Mapped[int] = mapped_column(
-        ForeignKey("workout_sessions.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    exercise_id: Mapped[int] = mapped_column(
-        ForeignKey("exercises.id", ondelete="RESTRICT"), nullable=False, index=True
-    )
-    prescribed_sets: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    prescribed_reps: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    prescribed_duration_seconds: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    exercise_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-
-    session: Mapped["WorkoutSession"] = relationship(
-        "WorkoutSession", back_populates="plan_items"
-    )
-    exercise: Mapped["Exercise"] = relationship("Exercise")
 
 
 class ExerciseLog(Base, TimestampMixin):
@@ -112,18 +76,10 @@ class ExerciseLog(Base, TimestampMixin):
     """
 
     __tablename__ = "exercise_logs"
-    __table_args__ = (
-        UniqueConstraint("session_id", "request_key", name="uq_exercise_log_request"),
-        UniqueConstraint("plan_item_id", name="uq_exercise_log_plan_item"),
-    )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     session_id: Mapped[int] = mapped_column(
         ForeignKey("workout_sessions.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    request_key: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
-    plan_item_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("workout_plan_items.id", ondelete="SET NULL"), nullable=True, index=True
     )
     exercise_id: Mapped[int] = mapped_column(
         ForeignKey("exercises.id", ondelete="RESTRICT"), nullable=False, index=True

@@ -1,13 +1,12 @@
-"""Dashboard page with profile information and persisted Stage 2 progress."""
+"""
+Dashboard page — shows real profile data and a summary of available features.
+Does NOT display fabricated XP, calories, or streaks in Stage 1.
+"""
 
-import pandas as pd
-import plotly.express as px
 import streamlit as st
-from components.cards import metric_card, section_header, info_banner
+from components.cards import metric_card, section_header, empty_state, info_banner
 from services.profile_service import get_profile
 from database.connection import get_db_session
-from services.gamification_service import get_game_stats
-from services.progress_service import get_progress_data
 
 
 def render():
@@ -17,15 +16,6 @@ def render():
 
     with get_db_session() as db:
         profile = get_profile(db, user_id)
-        stats = get_game_stats(db, user_id)
-        stats_view = (
-            stats.current_level,
-            stats.total_xp,
-            stats.current_hp,
-            stats.max_hp,
-            stats.current_streak,
-        )
-        progress = get_progress_data(db, user_id, days=14)
 
     display_name = profile.display_name if profile and profile.display_name else username
 
@@ -125,27 +115,61 @@ def render():
         age_val = f"{profile.age} years" if profile and profile.age else "Not set"
         metric_card("Age", age_val, icon="🎂", color="#7C6AF7")
 
-    section_header("Your Progress", "XP and activity are loaded from your saved records")
-    game_cols = st.columns(4)
-    game_cols[0].metric("Level", stats_view[0])
-    game_cols[1].metric("Total XP", stats_view[1])
-    game_cols[2].metric("Game energy", f"{stats_view[2]} / {stats_view[3]}")
-    game_cols[3].metric("Workout streak", f"{stats_view[4]} days")
+    # ─── Coming Soon Section ─────────────────────────────────────────────────
+    section_header("Coming Soon", "Features unlocking in later stages")
 
-    chart_data = pd.DataFrame(progress)
-    chart_data["date"] = pd.to_datetime(chart_data["date"])
-    chart = px.bar(
-        chart_data,
-        x="date",
-        y="workouts",
-        title="Completed workouts · last 14 days",
-        labels={"date": "Date", "workouts": "Completed workouts"},
-        color_discrete_sequence=["#FF6B35"],
-    )
-    chart.update_layout(
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font_color="#dddddd",
-    )
-    st.plotly_chart(chart, width="stretch")
-    st.caption("Calories, XP, and activity reflect logged data; calorie values are estimates.")
+    col_a, col_b, col_c = st.columns(3)
+    with col_a:
+        st.markdown(
+            """
+            <div style="
+                background:rgba(255,255,255,0.03);
+                border:1px solid rgba(255,255,255,0.07);
+                border-radius:12px;
+                padding:1.2rem;
+                text-align:center;
+                opacity:0.6;
+            ">
+                <div style="font-size:2rem;margin-bottom:0.5rem;">🏋️</div>
+                <div style="font-weight:600;color:#ccc;font-size:0.9rem;">Workout Engine</div>
+                <div style="color:#666;font-size:0.75rem;margin-top:0.2rem;">Personalized routines · Stage 2</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with col_b:
+        st.markdown(
+            """
+            <div style="
+                background:rgba(255,255,255,0.03);
+                border:1px solid rgba(255,255,255,0.07);
+                border-radius:12px;
+                padding:1.2rem;
+                text-align:center;
+                opacity:0.6;
+            ">
+                <div style="font-size:2rem;margin-bottom:0.5rem;">🥗</div>
+                <div style="font-weight:600;color:#ccc;font-size:0.9rem;">Nutrition Planner</div>
+                <div style="color:#666;font-size:0.75rem;margin-top:0.2rem;">Meal planning · Stage 2</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with col_c:
+        st.markdown(
+            """
+            <div style="
+                background:rgba(255,255,255,0.03);
+                border:1px solid rgba(255,255,255,0.07);
+                border-radius:12px;
+                padding:1.2rem;
+                text-align:center;
+                opacity:0.6;
+            ">
+                <div style="font-size:2rem;margin-bottom:0.5rem;">🤖</div>
+                <div style="font-weight:600;color:#ccc;font-size:0.9rem;">AI Coach</div>
+                <div style="color:#666;font-size:0.75rem;margin-top:0.2rem;">Personalized AI guidance · Stage 3</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )

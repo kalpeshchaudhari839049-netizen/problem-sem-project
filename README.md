@@ -15,24 +15,6 @@ second-year Data Science students at RCPIT Shirpur.
 - SQLite development and PostgreSQL production support
 - Alembic schema migrations
 
-## Verified Stage 2
-
-The Stage 2 exercise, workout, nutrition, and gamification workflows are implemented.
-The development catalog is seeded idempotently; workout plans and performance logs
-are persisted separately; food, XP, achievement, and streak records are scoped to
-the authenticated user. Request keys and database uniqueness constraints prevent
-replayed log requests and duplicate rewards. Streak dates use the profile's IANA
-timezone, and progress charts aggregate saved workout and food records.
-
-Nutrition targets and calorie burn are estimates, and the starter food catalog is
-limited. Food suggestions apply recorded dietary preferences and supported allergy
-metadata; they are not medical or dietetic advice.
-
-Validation on Python 3.14.7: `python -m pytest tests -q` — **55 passed**.
-The migration test upgrades a database containing an existing user and profile
-without deleting either record. Stage 3 and Stage 4 are not marked complete; their
-full specifications were not present in the workspace or committed project roadmap.
-
 ## Technology
 
 - Python 3.11+
@@ -90,11 +72,6 @@ createdb ironpulse_db
 python -m alembic upgrade head
 python -m alembic current
 ```
-
-On SQLite, the app applies Alembic migrations during startup. Known unversioned
-Stage 1 databases and structurally complete pre-Alembic Stage 2 databases are
-adopted without dropping or recreating their tables. Incomplete or unknown schemas
-stop with an explicit error for manual review; back up databases before upgrades.
 
 Create or rollback migrations with:
 

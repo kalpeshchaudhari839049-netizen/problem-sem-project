@@ -5,7 +5,6 @@ Enforces validation and authorization: users may only modify their own profile.
 
 import logging
 from typing import Optional
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.orm import Session
 
@@ -137,15 +136,6 @@ def _validate_profile_data(data: dict) -> None:
         dn = data["display_name"].strip()
         if len(dn) < 2 or len(dn) > 100:
             raise ProfileError("Display name must be 2–100 characters.")
-
-    if "timezone" in data and data["timezone"] is not None:
-        value = data["timezone"]
-        if not isinstance(value, str) or not value.strip():
-            raise ProfileError("Timezone must be a valid IANA timezone.")
-        try:
-            ZoneInfo(value.strip())
-        except ZoneInfoNotFoundError as exc:
-            raise ProfileError("Timezone must be a valid IANA timezone.") from exc
 
 
 def _has_minimum_profile_data(profile: UserProfile) -> bool:

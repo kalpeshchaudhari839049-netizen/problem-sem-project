@@ -56,13 +56,23 @@ html, body, [data-testid="stAppViewContainer"] {
 
 /* Hide Streamlit Elements */
 #MainMenu,
-footer,
-header {
+footer {
     visibility: hidden !important;
 }
 
+header {
+    visibility: visible !important;
+    background: transparent !important;
+}
+
 [data-testid="stToolbar"] {
-    display: none !important;
+    visibility: hidden !important;
+}
+
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="collapsedControl"] {
+    visibility: visible !important;
+    display: flex !important;
 }
 
 /* =====================================
@@ -78,6 +88,8 @@ header {
 
     border-right: 1px solid rgba(255,255,255,0.06) !important;
 }
+
+[data-testid="stSidebarNav"] { display: none !important; }
 
 [data-testid="stSidebar"] * {
     font-family: 'Inter', sans-serif !important;
@@ -413,9 +425,6 @@ def _ensure_database():
     # For development with SQLite, auto-create tables
     if settings.using_sqlite:
         init_db()
-    _seed_shared_catalog()
-
-
 @st.cache_resource(show_spinner=False)
 def _seed_shared_catalog():
     """Seed shared read-only catalog data once per Streamlit process."""
@@ -426,6 +435,10 @@ def _seed_shared_catalog():
 
     if settings.is_production:
         settings.validate()
+
+
+# Call function AFTER defining it
+_seed_shared_catalog()
 
 
 # ─── Auth Pages ───────────────────────────────────────────────────────────────
