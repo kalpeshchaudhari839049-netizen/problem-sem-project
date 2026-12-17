@@ -425,6 +425,10 @@ def _ensure_database():
     # For development with SQLite, auto-create tables
     if settings.using_sqlite:
         init_db()
+
+    _seed_shared_catalog()
+
+
 @st.cache_resource(show_spinner=False)
 def _seed_shared_catalog():
     """Seed shared read-only catalog data once per Streamlit process."""
@@ -435,10 +439,6 @@ def _seed_shared_catalog():
 
     if settings.is_production:
         settings.validate()
-
-
-# Call function AFTER defining it
-_seed_shared_catalog()
 
 
 # ─── Auth Pages ───────────────────────────────────────────────────────────────
